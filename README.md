@@ -1,5 +1,16 @@
 # meteo
 
+Application Node/Express de météo, exécutée avec Docker Compose. Ce README est
+l'index opérationnel du dépôt : fonctionnement local, commandes de maintenance
+et contrat d'intégration avec `dashboard`.
+
+## Repères techniques
+
+- [`INVARIANTS.md`](INVARIANTS.md) : conventions communes et fichiers requis ;
+- [`Makefile`](Makefile) : interface des commandes d'exploitation ;
+- [`scripts/`](scripts/) : implémentation des commandes `make` ;
+- [`app/weather.js`](app/weather.js) : serveur Express et endpoint Dashboard.
+
 ## Démarrage standard
 
 Depuis la racine du projet :
@@ -7,18 +18,20 @@ Depuis la racine du projet :
 ```bash
 make dev
 make init
-make up
 make ps
 make logs
 ```
+
+`make init` génère les fichiers d'environnement, vérifie les invariants et
+démarre les services manquants. `make up` n'est donc nécessaire ensuite que
+pour redémarrer des services arrêtés. `make logs` suit les logs et reste au
+premier plan ; `make logs SERVICE=web` limite l'affichage au service `web`.
 
 Pour la production :
 
 ```bash
 make prod
-make check
-make rebuild
-make up
+make init
 make ps
 ```
 
@@ -29,12 +42,21 @@ make prod
 make update
 ```
 
+`make update` sauvegarde d'abord (no-op dans ce dépôt), exécute
+`git pull --ff-only`, vérifie les invariants, reconstruit et démarre les
+services, puis exécute la migration (no-op) et affiche leur état. Cette commande
+modifie donc la copie de travail et l'état des services ; elle n'est pas une
+simple vérification.
+
 ### Règles
 
 - `.env` doit être un lien symbolique vers `.env.dev` ou `.env.prod`
 - `.env.local` contient les secrets et ne doit jamais être commité
+- `make check` exige les fichiers d'environnement, charge `.env` et vérifie la
+  configuration attendue sans démarrer de service
 - `make migrate` est un no-op pour cette application Node/Express
 - `make backup` est un no-op car le projet ne gère pas de base locale
+- `make restore` n'est pas supporté et termine en erreur
 
 ## Conteneurisation
 
@@ -165,3 +187,22 @@ Parametres optionnels :
 - `lon`
 - `units`
 - `lang`
+
+L'appel doit fournir le token inter-apps dans l'en-tête
+`X-Internal-Api-Token`. Le serveur répond avec une erreur si le token serveur
+est absent ou si le token fourni ne correspond pas.
+
+## Vérification et tests
+
+La vérification d'exploitation disponible est :
+
+```bash
+make check
+```
+
+Elle contrôle les invariants de fichiers, de lien d'environnement et de
+variables nécessaires. Il n'existe actuellement aucun test automatisé
+applicatif : la commande `npm test` déclarée dans `app/package.json` échoue
+volontairement avec le message indiquant qu'aucun test n'est spécifié. Cette
+lacune doit être prise en compte avant de considérer une modification du contrat
+Dashboard comme couverte par des tests.
